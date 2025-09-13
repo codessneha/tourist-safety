@@ -1,41 +1,18 @@
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '@/utils/constants';
 
-// Create a custom fetch function to handle network requests
-const customFetch: typeof fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-  try {
-    // Convert URL object to string if needed
-    const url = input instanceof URL ? input.toString() : 
-               input instanceof Request ? input.url : 
-               input;
-                
-    const response = await fetch(url, {
-      ...init,
-      headers: {
-        ...init?.headers,
-        'Content-Type': 'application/json',
-      },
-    });
-    return response;
-  } catch (error) {
-    console.error('Fetch error:', error);
-    throw error;
-  }
-};
+// Validate environment variables
+if (!SUPABASE_URL || !SUPABASE_ANON_KEY || SUPABASE_URL === 'https://your-project.supabase.co' || SUPABASE_ANON_KEY === 'your-anon-key') {
+  console.error('Missing Supabase configuration!');
+  throw new Error('Supabase configuration is missing or invalid');
+}
 
-// Initialize Supabase client with custom configuration
+// Initialize Supabase client with simple configuration
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: {
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: true,
-  },
-  global: {
-    headers: {
-      'apikey': SUPABASE_ANON_KEY,
-      'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
-    },
-    fetch: customFetch,
   },
 });
 
@@ -103,21 +80,25 @@ export class SupabaseService {
 
   static async getTouristProfile(touristId?: string) {
     try {
-      // Mock data for now - replace with actual Supabase query
-      return {
-        id: 'TID2024001',
-        name: 'Tourist User',
-        nationality: 'Indian',
-        phone: '+91 98765 43210',
-        email: 'tourist@example.com',
-        entry_date: '2024-01-15',
-        planned_exit_date: '2024-01-25',
-        visit_purpose: 'Tourism',
-        safety_score: 75,
-        status: 'active',
-        blockchain_hash: '0x1a2b3c4d5e6f7890abcdef1234567890abcdef12',
-        profile_photo_url: null
-      };
+      const { data: { user } } = await supabase.auth.getUser();
+      const userId = touristId || user?.id;
+      
+      if (!userId) {
+        throw new Error('No user ID provided');
+      }
+
+      const { data, error } = await supabase
+        .from('tourists')
+        .select('*')
+        .eq('id', userId)
+        .single();
+
+      if (error) {
+        console.error('Get tourist profile error:', error);
+        throw error;
+      }
+
+      return data;
     } catch (error) {
       console.error('Get profile error:', error);
       throw error;
