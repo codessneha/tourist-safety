@@ -17,25 +17,38 @@ export default function RootLayout() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       console.log('Auth state changed:', event);
       
-      if (event === 'SIGNED_IN') {
+      if (event === 'SIGNED_IN' && session) {
         // Redirect to main app if signed in
         router.replace('/(tabs)');
       } else if (event === 'SIGNED_OUT' && !inAuthGroup) {
         // Only redirect to login if not already on an auth screen
         router.replace('/(auth)/login');
+      } else if (event === 'INITIAL_SESSION') {
+        // Handle initial session check
+        if (session) {
+          // User is logged in, go to main app
+          const inTabsGroup = segments[0] === '(tabs)';
+          if (!inTabsGroup) {
+            router.replace('/(tabs)');
+          }
+        } else {
+          // User is not logged in, go to login
+          if (!inAuthGroup) {
+            router.replace('/(auth)/login');
+          }
+        }
       }
       
       setIsLoading(false);
     });
 
-    // Initial check
+    // Initial check - this will trigger the INITIAL_SESSION event above
     supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) {
-        router.replace('/(tabs)');
-      } else if (!inAuthGroup) {
-        router.replace('/(auth)/login');
+      // The auth state listener will handle the navigation
+      // Just ensure loading is set to false if no events are triggered
+      if (!session && inAuthGroup) {
+        setIsLoading(false);
       }
-      setIsLoading(false);
     });
 
     // Cleanup subscription on unmount
@@ -57,7 +70,6 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="test-connection" />
         <Stack.Screen name="+not-found" />
       </Stack>
       <StatusBar style="auto" />

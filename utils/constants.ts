@@ -10,14 +10,19 @@ export const APP_CONFIG = {
 export const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://your-project.supabase.co';
 export const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'your-anon-key';
 
-// API Configuration
+// Debug logging (remove in production)
+console.log('Supabase configured:', {
+  url: SUPABASE_URL.includes('supabase.co') ? 'Valid' : 'Invalid',
+  keyLength: SUPABASE_ANON_KEY?.length || 0
+});
+//API Configuration
 export const API_ENDPOINTS = {
   weather: 'https://api.openweathermap.org/data/2.5',
   maps: 'https://api.olamaps.io/places/v1',
   what3words: 'https://api.what3words.com/v3',
 };
 
-// API Keys (these should be in environment variables)
+//API Keys (these should be in environment variables)
 export const API_KEYS = {
   weather: process.env.EXPO_PUBLIC_WEATHER_API_KEY || 'your-weather-key',
   maps: process.env.EXPO_PUBLIC_MAPS_API_KEY || 'your-maps-key',

@@ -3,9 +3,10 @@ import { View, Text, TextInput, TouchableOpacity, StyleSheet, Image, ScrollView,
 import { Link, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/services/supabase';
+import { RegistrationFormData } from '@/types';
 
 export default function RegisterScreen() {
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<RegistrationFormData>({
     fullName: '',
     email: '',
     phone: '',
@@ -97,27 +98,56 @@ export default function RegisterScreen() {
         throw signUpError;
       }
 
-      // Add additional user data to profiles table
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .upsert({
-          id: data.user?.id,
-          full_name: formData.fullName.trim(),
-          email: formData.email.trim(),
-          phone: formData.phone.trim(),
-          passport_number: formData.passportNumber.trim().toUpperCase(),
-          aadhar_number: formData.aadharNumber.trim(),
-          updated_at: new Date().toISOString(),
-        });
+      // Add tourist data to the tourists table
+      console.log('User created successfully, adding tourist profile for user ID:', data.user?.id);
+      
+      try {
+        // Extract last 4 digits of Aadhar for privacy compliance
+        const aadhaarLast4 = formData.aadharNumber.slice(-4);
+        
+        // Create tourist profile
+        const { error: touristError } = await supabase
+          .from('tourists')
+          .insert({
+            id: data.user?.id,
+            name: formData.fullName.trim(),
+            email: formData.email.trim().toLowerCase(),
+            phone: formData.phone.trim(),
+            passport_number: formData.passportNumber.trim().toUpperCase(),
+            aadhaar_last_4: aadhaarLast4,
+            nationality: 'Indian', // Default for this system
+            entry_date: new Date().toISOString().split('T')[0], // Today's date
+            visit_purpose: 'Tourism', // Default purpose
+            status: 'active',
+            safety_score: 50, // Default safety score
+            risk_category: 'medium', // Default risk category
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          });
 
-      if (profileError) {
-        console.error('Profile update error:', profileError);
-        throw profileError;
+        if (touristError) {
+          console.error('Tourist profile creation error:', touristError);
+          // Still allow registration to complete - tourist profile can be created later
+          console.log('Tourist profile creation failed, but user account was created successfully');
+        } else {
+          console.log('Tourist profile created successfully');
+        }
+
+        // Note: User metadata update is skipped here because the user session 
+        // is not automatically established after signUp. The metadata will be 
+        // available from the tourists table after login.
+
+      } catch (error) {
+        console.error('Tourist profile setup error:', error);
+        // Don't throw - user account creation was successful
+        console.log('User account created successfully, tourist profile setup failed but can be completed later');
       }
       
       // Show success message
-      alert('Registration successful! Please check your email to verify your account.');
-      // Navigation back to login is handled by the alert dismissal
+      alert('Registration successful! Please check your email to verify your account before logging in.');
+      
+      // Navigate back to login screen
+      router.replace('/(auth)/login');
     } catch (error: any) {
       setError(error?.message || 'Registration failed. Please try again.');
     } finally {
